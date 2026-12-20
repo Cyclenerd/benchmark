@@ -1,0 +1,79 @@
+name: "CI"
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: CI/CD Test
+    runs-on: ubuntu-latest
+    steps:
+
+      - name: 🛎️ Checkout
+        uses: actions/checkout@v7
+
+      - name: 🔍 Bash Syntax Check
+        run: bash -n benchmark.sh
+
+      - name: 🧹 ShellCheck
+        run: shellcheck -S style benchmark.sh
+
+      - name: 🧪 Helper & CLI Unit Tests
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+
+          bash benchmark.sh -h | grep -q -- "-d <DIR>"
+
+          set +e
+          bash benchmark.sh -z >/dev/null 2>&1
+          rc=$?
+          set -e
+          [[ "$rc" -eq 1 ]]
+
+          source ./benchmark.sh
+
+          [[ "$(echo_line | wc -c)" -eq 91 ]]
+          [[ "$(html_escape_str "a & <tag> > b")" == "a &amp; &lt;tag&gt; &gt; b" ]]
+          [[ "$(format_duration_minutes 90)" == "1.50" ]]
+          [[ "$(format_duration_minutes 125)" == "2.08" ]]
+
+          MY_GEEKBENCH_DOWNLOAD_URL=""; MY_GEEKBENCH_SKIP=""; MY_ARCH="x86_64"
+          resolve_geekbench_url
+          [[ "$MY_GEEKBENCH_DOWNLOAD_URL" == *"-Linux.tar.gz" && -z "$MY_GEEKBENCH_SKIP" ]]
+
+          MY_GEEKBENCH_DOWNLOAD_URL=""; MY_GEEKBENCH_SKIP=""; MY_ARCH="aarch64"
+          resolve_geekbench_url
+          [[ "$MY_GEEKBENCH_DOWNLOAD_URL" == *"-LinuxARMPreview.tar.gz" && -z "$MY_GEEKBENCH_SKIP" ]]
+
+          MY_GEEKBENCH_DOWNLOAD_URL=""; MY_GEEKBENCH_SKIP=""; MY_ARCH="riscv64"
+          resolve_geekbench_url
+          [[ "$MY_GEEKBENCH_DOWNLOAD_URL" == *"-LinuxRISCVPreview.tar.gz" && -z "$MY_GEEKBENCH_SKIP" ]]
+
+          MY_OUTPUT="$tmp/out.html"
+          html_header
+          run_cmd sh -c 'echo "<ok & fine>"; exit 42'
+          grep -q "&lt;ok &amp; fine&gt;" "$MY_OUTPUT"
+
+          printf 'line1: "quoted" \\ backslash\ttab\r\n\033[31mred\033[0m <pre>&</pre>\n' > "$tmp/sample.html"
+          create_gist_payload "$tmp/sample.html" "$tmp/gist.json" "12345.html"
+          jq -e '.public == false and (.files | has("12345.html"))' "$tmp/gist.json" >/dev/null
+
+      # Test Linux operating systems
+      - name: 🐧 Test Ubuntu 24.04 (Noble)
+        run: |
+          docker pull ubuntu:24.04
+          docker run --rm -v "$PWD:/temp/test" ubuntu:24.04 bash -c 'bash -n /temp/test/benchmark.sh && bash /temp/test/benchmark.sh -h'
+
+      - name: 🐧 Test Debian 12 (Bookworm)
+        run: |
+          docker pull debian:12
+          docker run --rm -v "$PWD:/temp/test" debian:12 bash -c 'bash -n /temp/test/benchmark.sh && bash /temp/test/benchmark.sh -h'
+
+      - name: 🐧 Test Rocky Linux 9
+        run: |
+          docker pull rockylinux:9
+          docker run --rm -v "$PWD:/temp/test" rockylinux:9 bash -c 'bash -n /temp/test/benchmark.sh && bash /temp/test/benchmark.sh -h'
