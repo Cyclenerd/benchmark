@@ -31,21 +31,25 @@ I've tried to keep it simple. You can adjust it quickly.
 These Ubuntu/Debian packages should be installed:
 
 ```bash
-apt-get install     \
-	bash            \
-	curl            \
-	make            \
-	gcc             \
-	build-essential \
-	iproute2        \
-	iputils-ping    \
-	traceroute      \
-	pciutils        \
-	perl            \
-	lshw            \
-	ioping          \
-	fio             \
-	sysbench
+apt install bash curl make gcc build-essential iproute2 iputils-ping traceroute pciutils perl lshw ioping fio sysbench
+```
+
+These Fedora, Red Hat (RHEL) and Rocky Linux packages should be installed:
+
+On Red Hat (RHEL) and Rocky Linux, enable the [EPEL](https://docs.fedoraproject.org/en-US/epel/) repository first (required for `ioping` and `sysbench`):
+
+```bash
+# Rocky Linux
+dnf install epel-release
+
+# Red Hat Enterprise Linux (RHEL)
+dnf install "https://dl.fedoraproject.org/pub/epel/epel-release-latest-$(rpm -E %rhel).noarch.rpm"
+```
+
+Then install the required packages:
+
+```bash
+dnf install bash curl tar make gcc iproute iputils traceroute pciutils perl lshw ioping fio sysbench
 ```
 
 [UnixBench 6.0.1](https://github.com/kdlucas/byte-unixbench) and [Geekbench 7](https://www.geekbench.com/) are automatically downloaded and temporarily installed.
